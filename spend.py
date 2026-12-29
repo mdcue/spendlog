@@ -1,4 +1,5 @@
 """Spend tracking module."""
+import argparse
 import json
 from pathlib import Path
 
@@ -61,3 +62,64 @@ def total_by_category(file_path: str, category: str | None = None) -> int | dict
     return sum(
         entry["amount"] for entry in data if entry["category"] == category
     )
+
+
+def main():
+    """CLI entry point."""
+    parser = argparse.ArgumentParser(description="Track expenses")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # add command
+    add_parser = subparsers.add_parser("add", help="Add an expense")
+    add_parser.add_argument("amount", type=float, help="Amount in dollars")
+    add_parser.add_argument("category", help="Category name")
+    add_parser.set_defaults(func=add_expense_cli)
+
+    # total command
+    total_parser = subparsers.add_parser("total", help="Show total by category")
+    total_parser.add_argument(
+        "category",
+        nargs="?",
+        help="Optional category name. If omitted, show all categories."
+    )
+    total_parser.set_defaults(func=total_by_category_cli)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+def add_expense_cli(args):
+    """CLI wrapper for add_expense."""
+    # Convert dollars to whole cents
+    cents = round(args.amount * 100)
+    if cents <= 0:
+        print("Error: Amount must be positive")
+        return
+    if not args.category:
+        print("Error: Category must not be empty")
+        return
+
+    file_path = "spend.json"
+    add_expense(file_path, cents, args.category)
+    print(f"Added {args.amount} to {args.category}")
+
+
+def total_by_category_cli(args):
+    """CLI wrapper for total_by_category."""
+    file_path = "spend.json"
+    result = total_by_category(file_path, args.category)
+
+    # If category is None, return dict of all categories
+    if isinstance(result, dict):
+        print("Total by category:")
+        for cat, total in result.items():
+            dollars = total / 100
+            print(f"  {cat}: ${dollars:.2f}")
+    else:
+        # Single category total
+        dollars = result / 100
+        print(f"Total for {args.category}: ${dollars:.2f}")
+
+
+if __name__ == "__main__":
+    main()
