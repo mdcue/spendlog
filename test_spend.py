@@ -1,5 +1,8 @@
 """Tests for spend module."""
+import argparse
+import io
 import json
+import sys
 
 import pytest
 
@@ -100,3 +103,26 @@ def test_total_by_category_aggregates_correctly(tmp_path):
     # Test total for all categories
     total_all = total_by_category(file_path)
     assert total_all == {"food": 350, "transport": 300}
+
+
+def test_add_expense_cli_with_invalid_amount():
+    """Test that CLI handles invalid amounts (inf, nan) gracefully."""
+    from spend import add_expense_cli
+
+    # Test with infinity
+    args = argparse.Namespace(amount=float("inf"), category="food")
+    old_stdout, old_stderr = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
+    add_expense_cli(args)
+    stdout, stderr = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = old_stdout, old_stderr
+    assert "Error" in stdout.getvalue() or "Error" in stderr.getvalue()
+
+    # Test with NaN
+    args = argparse.Namespace(amount=float("nan"), category="food")
+    old_stdout, old_stderr = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
+    add_expense_cli(args)
+    stdout, stderr = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = old_stdout, old_stderr
+    assert "Error" in stdout.getvalue() or "Error" in stderr.getvalue()
