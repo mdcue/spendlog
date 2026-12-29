@@ -1,6 +1,7 @@
 """Spend tracking module."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 
@@ -90,6 +91,15 @@ def main():
 
 def add_expense_cli(args):
     """CLI wrapper for add_expense."""
+    # Validate that amount is a finite number
+    if not isinstance(args.amount, (int, float)):
+        print("Error: Amount must be a valid number")
+        return
+    
+    if math.isinf(args.amount) or math.isnan(args.amount):
+        print("Error: Amount must be a valid number")
+        return
+    
     # Convert dollars to whole cents
     cents = round(args.amount * 100)
     if cents <= 0:
