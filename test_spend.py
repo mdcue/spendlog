@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from spend import add_expense, total_by_category
+from spend import add_expense, delete_expense_cli, list_expense_cli, total_by_category
 
 
 def test_add_expense_creates_entry(tmp_path):
@@ -126,3 +126,168 @@ def test_add_expense_cli_with_invalid_amount():
     stdout, stderr = sys.stdout, sys.stderr
     sys.stdout, sys.stderr = old_stdout, old_stderr
     assert "Error" in stdout.getvalue() or "Error" in stderr.getvalue()
+
+
+# Tests for list command
+def test_list_expenses_shows_numbered_list(tmp_path):
+    """Test that list shows expenses with numbers starting at 1."""
+    data_file = tmp_path / "expenses.json"
+    file_path = str(data_file)
+    
+    # Add multiple expenses
+    add_expense(file_path, 100, "food")
+    add_expense(file_path, 200, "transport")
+    add_expense(file_path, 150, "food")
+    
+    # Capture stdout
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    
+    list_expense_cli(args=argparse.Namespace(file_path=str(data_file)))
+    
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    
+    # Verify output has 3 numbered lines (excluding header)
+    lines = output.strip().split('\n')
+    # Filter to only numbered expense lines
+    # Format is "  N. category: $X.XX" - starts with two spaces and a number
+    numbered_lines = [line for line in lines if line.strip() and line[0] == ' ' and line[1] == ' ']
+    assert len(numbered_lines) == 3
+    assert numbered_lines[0].startswith("  1. ")
+    assert numbered_lines[1].startswith("  2. ")
+    assert numbered_lines[2].startswith("  3. ")
+    assert "food" in numbered_lines[0]
+    assert "transport" in numbered_lines[1]
+    assert "food" in numbered_lines[2]
+
+
+def test_list_expenses_empty_file(tmp_path):
+    """Test that list shows message when file is empty."""
+    data_file = tmp_path / "expenses.json"
+    str(data_file)
+    
+    # Create empty file
+    with open(data_file, 'w') as f:
+        json.dump([], f)
+    
+    # Capture stdout
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    
+    list_expense_cli(args=argparse.Namespace(file_path=str(data_file)))
+    
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    
+    assert "No expenses" in output
+
+
+def test_list_expenses_nonexistent_file(tmp_path):
+    """Test that list handles nonexistent file gracefully."""
+    file_path = str(tmp_path / "nonexistent.json")
+    
+    # Capture stdout
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    
+    list_expense_cli(args=argparse.Namespace(file_path=file_path))
+    
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    
+    assert "No expenses" in output
+
+
+# Tests for delete command
+def test_delete_expense_removes_correct_entry(tmp_path):
+    """Test that delete removes the expense at the given number."""
+    data_file = tmp_path / "expenses.json"
+    file_path = str(data_file)
+    
+    # Add multiple expenses
+    add_expense(file_path, 100, "food")
+    add_expense(file_path, 200, "transport")
+    add_expense(file_path, 150, "food")
+    
+    # Capture stdout
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    
+    delete_expense_cli(args=argparse.Namespace(file_path=str(data_file), number="2"))
+    
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    
+    # Verify message
+    assert "Deleted" in output
+    
+    # Verify expense 2 is removed
+    with open(data_file) as f:
+        expenses = json.load(f)
+    
+    assert len(expenses) == 2
+    assert expenses[0]["amount"] == 100
+    assert expenses[0]["category"] == "food"
+    assert expenses[1]["amount"] == 150
+
+
+def test_delete_expense_invalid_number(tmp_path):
+    """Test that delete handles invalid numbers."""
+    data_file = tmp_path / "expenses.json"
+    file_path = str(data_file)
+    
+    # Add one expense
+    add_expense(file_path, 100, "food")
+    
+    # Test with negative number
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    delete_expense_cli(args=argparse.Namespace(file_path=str(data_file), number="-1"))
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    assert "Error" in output
+    # File should not be modified
+    with open(data_file) as f:
+        expenses = json.load(f)
+    assert len(expenses) == 1
+    
+    # Test with zero
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    delete_expense_cli(args=argparse.Namespace(file_path=str(data_file), number="0"))
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    assert "Error" in output
+    
+    # Test with number too high
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    delete_expense_cli(args=argparse.Namespace(file_path=str(data_file), number="100"))
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    assert "Error" in output
+    
+    # Test with non-numeric string
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    delete_expense_cli(args=argparse.Namespace(file_path=str(data_file), number="abc"))
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    assert "Error" in output
+
+
+def test_delete_expense_nonexistent_file(tmp_path):
+    """Test that delete handles nonexistent file gracefully."""
+    file_path = str(tmp_path / "nonexistent.json")
+    
+    # Capture stdout
+    old_stdout = sys.stdout
+    sys.stdout = io.StringIO()
+    
+    delete_expense_cli(args=argparse.Namespace(file_path=file_path, number="1"))
+    
+    output = sys.stdout.getvalue()
+    sys.stdout = old_stdout
+    
+    assert "Error" in output
