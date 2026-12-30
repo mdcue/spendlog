@@ -85,6 +85,15 @@ def main():
     )
     total_parser.set_defaults(func=total_by_category_cli)
 
+    # list command
+    list_parser = subparsers.add_parser("list", help="List all expenses")
+    list_parser.set_defaults(func=list_expense_cli)
+
+    # delete command
+    delete_parser = subparsers.add_parser("delete", help="Delete an expense by number")
+    delete_parser.add_argument("number", help="Expense number to delete (1-indexed)")
+    delete_parser.set_defaults(func=delete_expense_cli)
+
     args = parser.parse_args()
     args.func(args)
 
@@ -129,6 +138,63 @@ def total_by_category_cli(args):
         # Single category total
         dollars = result / 100
         print(f"Total for {args.category}: ${dollars:.2f}")
+
+
+def list_expense_cli(args):
+    """CLI wrapper for list expenses."""
+    file_path = getattr(args, 'file_path', 'spend.json')
+    
+    path = Path(file_path)
+    if not path.exists():
+        print("No expenses found")
+        return
+    
+    with open(path) as f:
+        expenses = json.load(f)
+    
+    if not expenses:
+        print("No expenses found")
+        return
+    
+    print("Expenses:")
+    for i, expense in enumerate(expenses, start=1):
+        amount = expense["amount"] / 100
+        print(f"  {i}. {expense['category']}: ${amount:.2f}")
+
+
+def delete_expense_cli(args):
+    """CLI wrapper for delete expense by number."""
+    file_path = getattr(args, 'file_path', 'spend.json')
+    
+    try:
+        number = int(args.number)
+    except (ValueError, TypeError):
+        print("Error: Number must be a valid integer")
+        return
+    
+    if number <= 0:
+        print("Error: Number must be positive")
+        return
+    
+    path = Path(file_path)
+    if not path.exists():
+        print("Error: No expenses file found")
+        return
+    
+    with open(path) as f:
+        expenses = json.load(f)
+    
+    if number > len(expenses):
+        print(f"Error: Number {number} is out of range")
+        return
+    
+    deleted = expenses.pop(number - 1)
+    
+    with open(path, "w") as f:
+        json.dump(expenses, f, indent=2)
+    
+    amount = deleted["amount"] / 100
+    print(f"Deleted {deleted['category']}: ${amount:.2f}")
 
 
 if __name__ == "__main__":
